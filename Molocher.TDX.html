@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TD.Nak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&family=Cinzel:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#e9ecf2; --board:#d6dbe6; --ink:#171c2b; --muted:#566079; --btn:#2b4fd8; --btn-ink:#f4f6ff;
+          box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#0d1119; --board:#161c2a; --ink:#e6eaf5; --muted:#8c97b3; --btn:#6f8cff; --btn-ink:#0d1119; } }
+  :root[data-theme="dark"] { --bg:#0d1119; --board:#161c2a; --ink:#e6eaf5; --muted:#8c97b3; --btn:#6f8cff; --btn-ink:#0d1119; }
+  html { scroll-padding-top:env(safe-area-inset-top,0px); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;
+         display:flex; justify-content:center; padding:14px 12px 24px; }
+  main { width:100%; max-width:1000px; }
+  .stats { display:flex; justify-content:space-between; gap:8px; color:var(--muted); margin-bottom:8px; font-size:.95rem; flex-wrap:wrap; }
+  .stats b { color:var(--ink); font-size:1.15rem; }
+  .stage { position:relative; }
+  canvas { display:block; width:100%; aspect-ratio:8/5; background:#5b6b86; border-radius:10px; touch-action:none; }
+  button { font:inherit; font-weight:700; border:0; cursor:pointer; background:var(--btn); color:var(--btn-ink); border-radius:8px; padding:10px 22px; }
+  button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+  button[hidden], div[hidden] { display:none !important; }
+  .secondary { background:var(--board); color:var(--ink); }
+  .hudtr { position:absolute; top:8px; right:8px; display:flex; gap:8px; }
+  .hudtr button { padding:6px 12px; }
+  .toast { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(10,14,24,.85); color:#ffd98a; padding:6px 18px;
+           border-radius:99px; font-weight:700; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+             text-align:center; border-radius:10px; background:color-mix(in srgb, var(--bg) 82%, transparent); padding:16px; }
+  .overlay p { margin:0; font-size:1.1rem; max-width:30ch; }
+  .card { position:absolute; left:8px; bottom:8px; max-width:min(320px,64%); background:rgba(12,16,26,.93); color:#e6eaf5;
+          border:1px solid #2f4474; border-radius:10px; padding:10px 12px; font-size:.85rem; line-height:1.4; }
+  .card h3 { margin:0 0 4px; font-size:1rem; color:#ffd98a; padding-right:22px; }
+  .card .x { position:absolute; top:2px; right:6px; background:none; padding:2px 6px; color:#9fb4e8; font-size:1.1rem; }
+  .card .tag { display:inline-block; padding:1px 8px; border-radius:99px; background:#2f4474; font-size:.75rem; margin-bottom:4px; }
+  .card .up { margin-top:6px; width:100%; padding:8px; background:#2b7a3d; color:#fff; }
+  .card .up.poor { background:#4a4f5a; color:#aab0bd; }
+  .confirm { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); display:flex; gap:10px; }
+  .confirm .no { background:#8a3a3a; color:#fff; }
+  .hint { color:var(--muted); font-size:.9rem; margin:10px 0 0; min-height:2.6em; }
+  .picker { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .picker button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; min-height:52px;
+                   background:var(--board); color:var(--ink); border:2px solid transparent; padding:8px 12px; }
+  .picker button small { font-weight:400; color:var(--muted); }
+  .picker button[aria-pressed="true"] { border-color:var(--btn); }
+  .picker button.poor { opacity:.45; }
+  .menu-on .stats, .menu-on .picker, .menu-on .hint { visibility:hidden; }
+  .menu { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding-top:14px; }
+  .panel { width:min(300px,46%); max-height:92%; padding:0 14px 14px; display:flex; flex-direction:column; align-items:center; gap:9px; text-align:center;
+           color:#e6eaf5; background:linear-gradient(#2a2f3a,#14171d); border:3px solid #4a5568; border-radius:12px;
+           box-shadow:0 0 0 2px #0b0d11, inset 0 0 0 2px #2f4474, inset 0 0 28px rgba(70,120,255,.2), 0 12px 40px rgba(0,0,0,.65); }
+  .panel > div { width:100%; display:flex; flex-direction:column; gap:9px; align-items:center; }
+  .gem { width:30px; height:30px; flex:none; border-radius:50%; margin-top:-15px;
+         background:radial-gradient(circle at 35% 30%,#fff 0,#b58cff 30%,#5a2fb0 72%); box-shadow:0 0 16px #9a6bff, 0 0 0 3px #2a2f3a; }
+  .title { font-family:"Cinzel",Georgia,serif; font-size:clamp(1.5rem,5vw,2.3rem); line-height:1; margin:0;
+           background:linear-gradient(#fff3c4,#e0b04a 55%,#a8741f); -webkit-background-clip:text; background-clip:text; color:transparent;
+           filter:drop-shadow(0 2px 0 #000); }
+  .sub { margin:0; color:#9fb4e8; font-size:.9rem; }
+  .mbtn { width:100%; font-size:1.05rem; color:#fff; border:2px solid #7fa6ff; border-radius:8px; padding:9px 10px;
+          background:linear-gradient(#35538f,#1f3566); box-shadow:0 0 14px rgba(90,150,255,.5); }
+  .mbtn:hover { filter:brightness(1.15); }
+  .mbtn.alt { color:#d8dbe2; border-color:#6b7384; background:linear-gradient(#3a3f4a,#262a33); box-shadow:none; font-size:.95rem; }
+  @media (max-width:640px) {
+    canvas { aspect-ratio:4/3; }
+    .panel { width:min(250px,70%); gap:6px; padding-bottom:10px; } .mbtn { padding:7px 8px; font-size:.95rem; }
+    .picker button small { font-size:.75rem; } .hint { font-size:.82rem; }
+  }
+</style>
+</head>
+<body class="menu-on">
+<main>
+  <div class="stats">
+    <span><i data-k="wave"></i> <b id="wave">1</b></span>
+    <span><i data-k="coins"></i> <b id="coins">0</b></span>
+    <span><i data-k="lives"></i> <b id="hp">0</b></span>
+    <span>⏱ <b id="tm">30</b></span>
+  </div>
+  <div class="stage">
+    <canvas id="c" aria-label="TD.Nak"></canvas>
+    <div class="hudtr"><button id="skip" hidden></button><button id="pause" hidden></button></div>
+    <div class="toast" id="toast"></div>
+    <div class="card" id="card" hidden></div>
+    <div class="confirm" id="confirm" hidden><button id="cYes"></button><button id="cNo" class="no"></button></div>
+    <div class="overlay" id="overlay" hidden>
+      <p id="msg"></p>
+      <button id="start"></button>
+      <button id="restart" class="secondary" hidden></button>
+      <button id="tomenu" class="secondary"></button>
+    </div>
+    <div class="menu" id="menu">
+      <div class="panel">
+        <div class="gem"></div>
+        <h2 class="title">TD.Nak</h2>
+        <div id="vmain">
+          <button class="mbtn" id="mStart" data-k="start"></button>
+          <button class="mbtn" id="mInf" data-k="inf"></button>
+          <button class="mbtn alt" id="mRadio"></button>
+          <button class="mbtn alt" id="mLang"></button>
+        </div>
+        <div id="vlev" hidden>
+          <p class="sub" id="lvTitle"></p>
+          <button class="mbtn" id="mLv1" data-k="lvl1"></button>
+          <p class="sub" id="lvBest"></p>
+          <button class="mbtn alt" id="mBack" data-k="back"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="picker" id="picker"></div>
+  <p class="hint" id="hint"></p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), rnd = (a, b) => a + Math.random() * (b - a), pickOf = a => a[Math.floor(Math.random() * a.length)];
+if (!window.THREE) { document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px">3D failed to load / โหลดระบบ 3 มิติไม่สำเร็จ</p>'); throw new Error('no three'); }
+
+// ================= ภาษา (ไทย / English) =================
+let lang = 'th'; try { lang = localStorage.getItem('tdnak-lang') || 'th'; } catch (e) {}
+const D = {
+  start: ['เริ่มเกม', 'Start'], inf: ['อินฟินิตี้', 'Infinity'], back: ['กลับ', 'Back'], lvl1: ['ด่านที่ 1 · ป่าปราสาท', 'Stage 1 · Castle Forest'],
+  pickLv: ['เลือกด่าน', 'Select stage'], wave: ['รอบ', 'Wave'], coins: ['เหรียญ', 'Coins'], lives: ['พลังฐาน', 'Base HP'],
+  skip: ['⏭ ข้ามรอบ', '⏭ Skip'], pause: ['⏸ หยุด', '⏸ Stop'], resume: ['เล่นต่อ', 'Resume'], restart: ['เริ่มใหม่', 'Restart'], menu: ['กลับเมนู', 'Menu'],
+  win: ['ชนะแล้ว! ปราสาทรอดจากการบุก', 'Victory! The castle stands.'], lose: ['ปราสาทแตกแล้ว', 'The castle has fallen'],
+  reached: ['ไปถึงรอบที่', 'Reached wave'], kills: ['ฆ่าได้', 'Kills'], best: ['สถิติ', 'Record'], none: ['ยังไม่มีสถิติ', 'No record yet'],
+  place: ['✔ วาง', '✔ Place'], cancel: ['✖ ยกเลิก', '✖ Cancel'], up: ['อัปเกรด', 'Upgrade'], maxlv: ['เลเวลสูงสุด', 'Max level'], lv: ['เลเวล', 'Lv'],
+  hitG: ['ตีได้: ภาคพื้น', 'Hits: Ground'], hitA: ['ตีได้: ภาคพื้น + Air', 'Hits: Ground + Air'], ground: ['ภาคพื้น', 'Ground'], air: ['Air (ตัวบิน)', 'Air (flying)'],
+  hp: ['เลือด', 'HP'], shield: ['เกราะ', 'Shield'], reward: ['ดรอป', 'Drop'], dmgl: ['พลังโจมตี', 'Damage'], cdl: ['ตีทุก', 'Every'],
+  archer: ['นักธนู', 'Archer'], knight: ['อัศวิน', 'Knight'], mage: ['จอมเวท', 'Mage'],
+  dual: ['นักดาบคู่', 'Dual Blades'], cav: ['อัศวินขี่ม้า', 'Mounted Knight'], cmd: ['แม่ทัพ', 'Commander'],
+  d_dual: ['ปาดาบคู่หมุน ๆ ใส่เป้าหมายเดี่ยว ตีไวแต่เบา · Lv5 แรงขึ้น · Lv10 ปาได้ไกลขึ้น', 'Hurls spinning twin blades at one target. Fast but light. Lv5: stronger. Lv10: longer reach.'],
+  d_cav: ['ฟันแรงแต่ช้า 7 วิต่อครั้ง · Lv5 พุ่งชนจนมอนเด้งถอยหลัง (10 วิต่อครั้ง) · Lv12 แรงขึ้นและเร็วขึ้นเป็น 8 วิ', 'Heavy strike every 7s. Lv5: charges in and knocks monsters back (10s). Lv12: stronger, every 8s.'],
+  d_cmd: ['เรียกทหารม้าจากปราสาทวิ่งไปชนมอนทุก 5 วิ · Lv5 เรียก 2 ตัว · Lv10 ทหารม้าถือค้อน ทุบเกราะลดทีละ 5 แต้ม', 'Summons cavalry from the castle every 5s. Lv5: two at a time. Lv10: hammer cavalry that strip 5 shield points per hit.'],
+  sumTag: ['เรียกทหารม้า', 'Summoner'], poor: ['เหรียญไม่พอ', 'Not enough coins'],
+  d_archer: ['ยิงธนูเป็นกรวยด้านหน้า โดนศัตรูหลายตัวพร้อมกัน · Lv5 ยิงเร็วขึ้น · Lv10 ธนูไฟแรงขึ้น', 'Fires a cone of arrows hitting many foes. Lv5: faster. Lv10: fire arrows, stronger.'],
+  d_knight: ['ตีเป็นครึ่งวงกลมด้านหน้า ระยะใกล้ แรง ยืนอยู่กับที่', 'Strikes a half-circle in front. Short range, strong. Stands still.'],
+  d_mage: ['ยิงสายฟ้าระยะไกล ตีได้ทั้งพื้นและ Air เป็นตัวเดียวที่ตีมังกรได้', 'Long-range lightning. Hits ground and Air: the only unit that can hit dragons.'],
+  gobG: ['ก็อบลินเขียว', 'Green Goblin'], gobR: ['ก็อบลินแดง', 'Red Goblin'], gobB: ['ก็อบลินน้ำเงิน', 'Blue Goblin'],
+  skel: ['โครงกระดูก', 'Skeleton'], orc: ['ออร์ค', 'Orc'], drag: ['มังกรโครงกระดูก', 'Bone Dragon'],
+  d_gobG: ['เดินช้า เลือดน้อย', 'Slow and weak.'],
+  d_gobR: ['เดินเร็วกว่าเล็กน้อย สตันนักรบของเรา 1 ตัวนาน 5 วิ แล้วคูลดาวน์ 20 วิ', 'Slightly faster. Stuns one of your units for 5s, then a 20s cooldown.'],
+  d_gobB: ['ตัวแกร่ง เลือดเยอะกว่าก็อบลินทั่วไป', 'Sturdy goblin with more health.'],
+  d_skel: ['อาจมีบาเรียสีฟ้าหมุนรอบตัว (เกราะ 10 แต้ม โจมตี 1 ครั้งลด 1 แต้ม) ต้องหมดก่อนจึงจะลดเลือดได้ เริ่มรอบ 8', 'May carry a spinning blue barrier (10 points, each hit removes 1). Break it before damage lands. From wave 8.'],
+  d_orc: ['ตัวใหญ่ เลือดเยอะมาก ออกรอบ 5 และ 10', 'Huge health. Appears on waves 5 and 10.'],
+  d_drag: ['ตัวบิน (Air) บินตามเส้นทางเข้าปราสาท ตีได้เฉพาะจอมเวท', 'Flying (Air), follows the path to the castle. Only Mages can hit it.'],
+  h_idle: ['เลือกนักรบด้านล่าง แล้วคลิกข้างเส้นทางเพื่อวาง (คลิกพื้นที่วางไม่ได้ = ยกเลิก) · คลิกนักรบ/ศัตรูเพื่อดูความสามารถ · ลูกกลิ้งเมาส์ = ซูม', 'Pick a unit below, then click beside the path to place it (click an invalid spot to cancel). Click a unit or enemy for details. Mouse wheel zooms.'],
+  h_touch: ['ลากนิ้วเพื่อเลื่อนตำแหน่ง แล้วกด ✔ วาง', 'Drag to move the preview, then press ✔ Place.'],
+  w: ['รอบ', 'Wave'], on: ['เปิด', 'On'], off: ['ปิด', 'Off']
+};
+const T = k => (D[k] || [k, k])[lang === 'th' ? 0 : 1];
+
+// ================= ข้อมูลเกม =================
+const CAS = { x: 41, z: 10 };                                  // ตำแหน่งปราสาท
+const PATH = [[-52, -20], [-30, -20], [-30, 0], [-12, 0], [-12, 18], [8, 18], [8, -6], [24, -6], [24, 10], [37, 10]];
+const POND = { x: -38, z: 22 };
+const SEG = []; let TOT = 0;
+for (let i = 0; i < PATH.length - 1; i++) {
+  const a = PATH[i], b = PATH[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  SEG.push({ a, b, len, st: TOT, ux: (b[0] - a[0]) / len, uz: (b[1] - a[1]) / len }); TOT += len;
+}
+const at = d => { const g = SEG.find(g => d <= g.st + g.len) || SEG[SEG.length - 1], f = d - g.st; return [g.a[0] + g.ux * f, g.a[1] + g.uz * f, Math.atan2(g.ux, g.uz)]; };
+function nearPath(x, z) {                                        // [ระยะ, จุดบนทางที่ใกล้สุด x, z]
+  let best = [1e9, 0, 0];
+  for (const g of SEG) {
+    const px = x - g.a[0], pz = z - g.a[1], t = Math.max(0, Math.min(g.len, px * g.ux + pz * g.uz));
+    const qx = g.a[0] + g.ux * t, qz = g.a[1] + g.uz * t, d = Math.hypot(x - qx, z - qz);
+    if (d < best[0]) best = [d, qx, qz];
+  }
+  return best;
+}
+const A0 = PATH[0], AT = [CAS.x - 4, CAS.z], AIRL = Math.hypot(AT[0] - A0[0], AT[1] - A0[1]);
+
+// UT: ข้อมูลนักรบ (half = ครึ่งมุมของพื้นที่ตี: กรวย / ครึ่งวงกลม / วงกลม)
+const UT = {
+  archer: { cost: 750,  range: 30, cd: .8,  dmg: 10, half: .52 },
+  knight: { cost: 1500, range: 9,  cd: 1.0, dmg: 30, half: Math.PI / 2 },
+  mage:   { cost: 1000, range: 34, cd: 1.1, dmg: 24, half: Math.PI },
+  dual:   { cost: 900,  range: 14, cd: .35, dmg: 6,  half: Math.PI },
+  cav:    { cost: 2500, range: 12, cd: 7,   dmg: 110, half: Math.PI / 2, max: 12 },
+  cmd:    { cost: 5000, range: 5,  cd: 5,   dmg: 55, half: Math.PI }
+};
+const dmgOf = u => UT[u.type].dmg * (1 + .22 * (u.lv - 1)) * (u.type === 'archer' && u.lv >= 10 ? 1.6 : 1) * (u.type === 'dual' && u.lv >= 5 ? 1.6 : 1) * (u.type === 'cav' && u.lv >= 12 ? 1.5 : 1);
+const maxLv = u => UT[u.type].max || 10;
+const rangeOf = u => UT[u.type].range * (u.type === 'dual' && u.lv >= 10 ? 1.5 : u.type === 'cav' && u.lv >= 5 ? 1.8 : 1);
+const baseScale = t => ({ knight: 1.1, cmd: 1.25 }[t] || 1);
+const cdOf = u => u.type === 'cav' ? (u.lv >= 12 ? 8 : u.lv >= 5 ? 10 : 7) : UT[u.type].cd * (1 - .02 * (u.lv - 1)) / (u.type === 'archer' && u.lv >= 5 ? 1.5 : 1);
+const upCost = u => Math.round(UT[u.type].cost * .4 * u.lv);
+// EN: ศัตรู (sp = ความเร็ว หน่วย/วินาที, rw = เหรียญที่ดรอปสุ่มในช่วงนี้, leak = ความเสียหายต่อฐานถ้าหลุดไปถึง)
+const EN = {
+  gobG: { hp: 30,  sp: 6,   rw: [155, 225], leak: 1 },
+  gobR: { hp: 42,  sp: 7.2, rw: [155, 225], leak: 1 },
+  gobB: { hp: 80,  sp: 6.5, rw: [155, 225], leak: 1 },
+  skel: { hp: 60,  sp: 6,   rw: [155, 225], leak: 1 },
+  orc:  { hp: 600, sp: 4.5, rw: [375, 485], leak: 5 },
+  drag: { hp: 100, sp: 6.5,   rw: [155, 225], leak: 2, air: 1 }
+};
+const COUNTS = [20, 30, 40, 40, 40, 40, 45, 50, 50, 35];        // จำนวนมอนต่อรอบ (รอบ 1 ถึง 10)
+function makeWave(w, inf) {
+  const N = inf ? 30 + w * 4 : COUNTS[w - 1];
+  const orcs = inf ? (w % 5 === 0 ? (w / 5) * 2 : 0) : (w === 5 ? 3 : w === 10 ? 10 : 0);
+  const pool = ['gobG', 'gobG']; if (w >= 3) pool.push('gobR', 'gobR'); if (w >= 4) pool.push('gobB', 'drag'); if (w >= 6) pool.push('skel', 'skel');
+  const L = []; for (let i = 0; i < orcs; i++) L.push({ k: 'orc' });
+  while (L.length < N) L.push({ k: pickOf(pool) });
+  L.sort(() => Math.random() - .5);
+  if (w >= 8) {                                                   // เกราะบาเรีย: รอบ 8=3, 9=6, 10 ขึ้นไป=10 ตัว
+    const n = [3, 6, 10][Math.min(w - 8, 2)], idx = L.map((o, i) => i).sort((a, b) => (L[b].k === 'skel') - (L[a].k === 'skel') || Math.random() - .5);
+    idx.slice(0, n).forEach(i => L[i].sh = 1);
+  }
+  return L;
+}
+
+// ================= ฉาก 3D =================
+const cv = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x5b6b86); scene.fog = new THREE.Fog(0x5b6b86, 170, 330);
+const camera = new THREE.PerspectiveCamera(38, 1.6, 1, 500), camBase = new THREE.Vector3(0, 90, 52);
+const hemi = new THREE.HemisphereLight(0xdcecff, 0x4f6b3a, .95); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1d6, .95);
+sun.position.set(-40, 80, 35); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 55, bottom: -55, near: 20, far: 260 }); scene.add(sun);
+let menu = true;
+function resize() {                                              // ปรับกล้องให้เห็นสนามทั้งผืนตามสัดส่วนจอ (มือถือ/คอม)
+  const w = cv.clientWidth, h = cv.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const dist = 14 + 54 / (Math.tan(19 * Math.PI / 180) * camera.aspect);
+  camBase.set(0, .866 * dist, .5 * dist);
+  if (!menu) { camera.position.copy(camBase); camera.lookAt(0, 0, 0); }
+}
+window.addEventListener('resize', resize);
+
+const M = {};
+const mat = (c, o) => o ? new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: .9, ...o })
+  : (M[c] || (M[c] = new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: .9 })));
+function mk(geo, color, x = 0, y = 0, z = 0, o) {
+  const m = new THREE.Mesh(geo, mat(color, o)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m;
+}
+const DOD = new THREE.DodecahedronGeometry(1, 0), ICO = new THREE.IcosahedronGeometry(1, 0);
+
+// ---------- พื้นสนาม ทางเดิน บ่อน้ำ ต้นไม้ ----------
+{
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(104, 68).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6dbb3a, roughness: 1 }));
+  ground.receiveShadow = true; scene.add(ground);
+  scene.add(mk(new THREE.BoxGeometry(104, 3, 68), 0x4f9d2f, 0, -1.6, 0));
+  const under = mk(new THREE.ConeGeometry(50, 20, 7), 0x3d7f25, 0, -13.3, 0); under.rotation.x = Math.PI; under.scale.set(1.05, 1, .7); scene.add(under);
+  // ทางเดินดินสองชั้น (ขอบเข้ม + กลางสว่าง) และวงกลมที่มุมเลี้ยว
+  for (const g of SEG) {
+    for (const [w, c, y] of [[6.4, 0x9c8458, .03], [5, 0xc9b078, .06]]) {
+      const m = mk(new THREE.BoxGeometry(g.len, .06, w), c, (g.a[0] + g.b[0]) / 2, y, (g.a[1] + g.b[1]) / 2);
+      m.rotation.y = -Math.atan2(g.uz, g.ux); m.castShadow = false; scene.add(m);
+    }
+  }
+  for (const p of PATH) for (const [r, c, y] of [[3.2, 0x9c8458, .03], [2.5, 0xc9b078, .06]]) {
+    const m = mk(new THREE.CylinderGeometry(r, r, .06, 16), c, p[0], y, p[1]); m.castShadow = false; scene.add(m);
+  }
+  for (let i = 0; i < 160; i++) {                                // หินก้อนเล็กริมทาง
+    const g = pickOf(SEG), t = rnd(0, g.len), side = Math.random() < .5 ? -1 : 1, off = 3.5 + rnd(0, .6), k = rnd(.15, .35);
+    const c = mk(DOD, 0x9aa0a8, g.a[0] + g.ux * t - g.uz * off * side, .15, g.a[1] + g.uz * t + g.ux * off * side);
+    c.scale.set(k, k * .6, k); c.castShadow = false; scene.add(c);
+  }
+  // บ่อน้ำ
+  const pond = mk(new THREE.CylinderGeometry(6, 6, .2, 24), 0x3f8fd9, POND.x, .05, POND.z, { roughness: .2 }); pond.castShadow = false; scene.add(pond);
+  scene.add(mk(new THREE.TorusGeometry(6.1, .35, 5, 24).rotateX(Math.PI / 2), 0x8a9098, POND.x, .15, POND.z));
+  for (let i = 0; i < 6; i++) { const l = mk(new THREE.CylinderGeometry(.5, .5, .05, 8), 0x4fa83a, POND.x + rnd(-4, 4), .18, POND.z + rnd(-3, 3)); l.castShadow = false; scene.add(l); }
+}
+const TREES = [];
+function tree(x, z, k) {
+  const g = new THREE.Group(), cs = [0x4f9d2f, 0x62b53a, 0x74c744];
+  g.add(mk(new THREE.CylinderGeometry(.3, .45, 2, 5), 0x7a5230, 0, 1, 0));
+  for (let i = 0; i < 3; i++) { const b = mk(ICO, cs[i], rnd(-.3, .3), 2.4 + i * 1.1, rnd(-.3, .3)); b.scale.setScalar(1.5 - i * .28); g.add(b); }
+  g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = rnd(0, 6); scene.add(g); TREES.push([x, z]);
+}
+function rock(x, z, k) { const r = mk(DOD, 0xa9aeb5, x, .4 * k, z); r.scale.set(k, k * .7, k); r.rotation.y = rnd(0, 6); scene.add(r); }
+for (let i = 0; i < 150; i++) {
+  const x = rnd(-53, 53), z = rnd(-35, 35);
+  if (Math.abs(x) < 49.5 && Math.abs(z) < 31.5) continue;
+  if (i % 4) tree(x, z, rnd(.9, 1.6)); else rock(x, z, rnd(.7, 1.6));
+}
+for (let i = 0; i < 40; i++) {                                    // แนวต้นไม้ด้านหน้า/หลังสนามที่ไม่ทับทางเดิน
+  const x = rnd(-48, 48), z = (i % 2 ? 1 : -1) * rnd(27, 30);
+  if (nearPath(x, z)[0] > 9) tree(x, z, rnd(.8, 1.2));
+}
+for (let i = 0; i < 160; i++) {                                   // ดอกไม้ เห็ด
+  const x = rnd(-48, 48), z = rnd(-30, 30); if (nearPath(x, z)[0] < 4.5) continue;
+  const f = i % 5 === 0 ? mk(new THREE.SphereGeometry(.22, 5, 4), 0xd6452f, x, .2, z) : mk(new THREE.ConeGeometry(.18, .4, 5), [0xe0453a, 0xf2c230, 0x9b5de5, 0xffffff][i % 4], x, .2, z);
+  f.castShadow = false; scene.add(f);
+}
+
+// ---------- ปราสาท ----------
+const base = new THREE.Group(); base.position.set(CAS.x, 0, CAS.z); base.rotation.y = -Math.PI / 2; base.scale.setScalar(1.4); scene.add(base);
+{
+  const stone = 0xb8bcc4, roof = 0x2b4fd8, red = 0xc0392b;
+  base.add(mk(new THREE.BoxGeometry(4.4, 3, 3), stone, 0, 1.5, 0));
+  for (const x of [-1.8, -.9, 0, .9, 1.8]) for (const z of [-1.2, 1.2]) base.add(mk(new THREE.BoxGeometry(.6, .6, .6), stone, x, 3.3, z));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    base.add(mk(new THREE.CylinderGeometry(.9, 1, 4.6, 8), 0xa3a8b0, sx * 2.5, 2.3, sz * 1.8));
+    base.add(mk(new THREE.ConeGeometry(1.3, 1.7, 8), roof, sx * 2.5, 5.45, sz * 1.8));
+  }
+  base.add(mk(new THREE.CylinderGeometry(1.1, 1.3, 3.2, 8), 0xc4c8d0, 0, 4.6, -.4));          // หอกลาง
+  base.add(mk(new THREE.ConeGeometry(1.5, 2, 8), roof, 0, 7.2, -.4));
+  base.add(mk(new THREE.BoxGeometry(1.1, 1.7, .25), 0x5a3a20, 0, .85, 1.55));                 // ประตู
+  for (const sx of [-1, 1]) {
+    base.add(mk(new THREE.BoxGeometry(.4, .6, .1), 0xffc861, sx * .95, 2.1, 1.52, { emissive: 0xffa030, emissiveIntensity: .8 }));  // หน้าต่าง
+    const b = mk(new THREE.BoxGeometry(.6, 1.4, .06), red, sx * 1.7, 1.9, 1.52); base.add(b);       // ธงผ้าแดง
+  }
+  base.add(mk(new THREE.CylinderGeometry(.07, .07, 2, 5), 0x3b3f48, 0, 9.2, -.4));
+}
+const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .8).translate(.7, 0, 0), new THREE.MeshStandardMaterial({ color: 0xffd04d, side: THREE.DoubleSide }));
+flag.position.set(0, 9.8, -.4); base.add(flag);
+
+// ================= โมเดลตัวละคร =================
+function addBar(g, y, w = 1.6) {                                  // แถบเลือดของมอน (หันเข้าหากล้อง)
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(w + .1, .26), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .55, depthTest: false }));
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(w, .16).translate(w / 2, 0, 0), new THREE.MeshBasicMaterial({ color: 0x6dff6d, depthTest: false }));
+  bg.position.set(0, y, 0); bar.position.set(-w / 2, y, .01); bg.renderOrder = 5; bar.renderOrder = 6;
+  g.add(bg, bar); g.userData.bar = bar; g.userData.barBg = bg; g.userData.bw = w;
+}
+function horse(b) {
+  const col = 0x7a5230;
+  b.add(mk(new THREE.BoxGeometry(.9, .8, 2), col, 0, 1.1, 0));
+  const neck = mk(new THREE.BoxGeometry(.4, .9, .5), col, 0, 1.7, 1.05); neck.rotation.x = .5; b.add(neck);
+  b.add(mk(new THREE.BoxGeometry(.35, .35, .8), col, 0, 2.05, 1.5));
+  b.add(mk(new THREE.BoxGeometry(.1, .5, .3), 0x2a1a10, 0, 1.95, .8));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.add(mk(new THREE.CylinderGeometry(.12, .1, .9, 5), 0x5a3a20, sx * .3, .45, sz * .7));
+  b.add(mk(new THREE.ConeGeometry(.2, 1, 5).rotateX(-Math.PI / 2), 0x2a1a10, 0, 1.3, -1.3));
+  b.add(mk(new THREE.BoxGeometry(1, .1, 1), 0xc0392b, 0, 1.55, 0));
+}
+function rider(b, y, weapon) {                                    // อัศวินสวมเกราะ ผ้าคลุมแดง โล่ ดาบหรือค้อน
+  const metal = 0xc4c8d0;
+  b.add(mk(new THREE.BoxGeometry(1, 1.1, .6), metal, 0, y + .55, 0));
+  b.add(mk(new THREE.SphereGeometry(.4, 6, 5), metal, 0, y + 1.35, 0));
+  b.add(mk(new THREE.BoxGeometry(.5, .12, .1), 0x20242c, 0, y + 1.35, .38));
+  b.add(mk(new THREE.ConeGeometry(.15, .5, 4), 0xd6452f, 0, y + 1.85, 0));
+  b.add(mk(new THREE.BoxGeometry(.12, .9, .7), 0x2b4fd8, -.65, y + .6, .1));
+  b.add(mk(new THREE.BoxGeometry(.9, 1.5, .06), 0xc0392b, 0, y + .4, -.36));
+  const arm = new THREE.Group(); arm.position.set(.65, y + .9, 0); arm.add(mk(new THREE.BoxGeometry(.22, .7, .22), metal, 0, -.3, 0));
+  if (weapon === 'hammer') arm.add(mk(new THREE.CylinderGeometry(.07, .07, 1.4, 5).rotateX(Math.PI / 2), 0x5a3a20, 0, -.6, .6), mk(new THREE.BoxGeometry(.5, .5, .9), 0x8a9098, 0, -.6, 1.3));
+  else arm.add(mk(new THREE.BoxGeometry(.1, .1, 1.5), 0xe8ecf2, 0, -.6, .75));
+  b.add(arm); return arm;
+}
+function cavMesh(hammer) {                                         // ทหารม้าที่แม่ทัพเรียก
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.userData.body = b;
+  horse(b); rider(b, 1.5, hammer ? 'hammer' : 'sword'); g.scale.setScalar(.85); return g;
+}
+function unitMesh(type) {
+  const g = new THREE.Group(), b = new THREE.Group(), skin = 0xf0c9a0; g.add(b); g.userData.body = b;
+  if (type === 'archer') {
+    b.add(mk(new THREE.CylinderGeometry(.4, .55, 1.3, 6), 0x2e6e8e, 0, .75, 0));
+    b.add(mk(new THREE.SphereGeometry(.36, 6, 5), skin, 0, 1.7, 0));
+    b.add(mk(new THREE.ConeGeometry(.5, .8, 6), 0x2a5f3a, 0, 2.2, 0));
+    b.add(mk(new THREE.TorusGeometry(.65, .05, 4, 10, Math.PI).rotateZ(-Math.PI / 2).rotateY(-Math.PI / 2), 0x7a5230, 0, 1.3, .5));
+    b.add(mk(new THREE.BoxGeometry(.25, .7, .2), 0x7a5230, -.3, 1.2, -.35));
+  } else if (type === 'dual') {
+    for (const sx of [-1, 1]) {
+      b.add(mk(new THREE.BoxGeometry(.28, .8, .35), 0x30343f, sx * .22, .4, 0));
+      const bl = mk(new THREE.BoxGeometry(.07, .07, 1.2), 0xdfe6f2, sx * .55, 1.25, .6); bl.rotation.y = sx * -.35; b.add(bl);
+      b.add(mk(new THREE.BoxGeometry(.2, .6, .2), 0x30343f, sx * .5, 1.2, .1));
+    }
+    b.add(mk(new THREE.CylinderGeometry(.4, .5, 1, 6), 0x8a2a2a, 0, 1.2, 0));
+    b.add(mk(new THREE.SphereGeometry(.34, 6, 5), skin, 0, 1.95, 0));
+    b.add(mk(new THREE.BoxGeometry(.75, .12, .75), 0xd6452f, 0, 2.1, 0));
+  } else if (type === 'cav') {
+    horse(b); g.userData.arm = rider(b, 1.5, 'sword');
+  } else if (type === 'cmd') {
+    const metal = 0xc4c8d0;
+    for (const sx of [-1, 1]) {
+      b.add(mk(new THREE.BoxGeometry(.32, .8, .4), 0x5a6070, sx * .25, .4, 0));
+      const a = mk(new THREE.BoxGeometry(.22, .7, .22), metal, sx * .8, 1.15, 0); a.rotation.z = -sx * .75; b.add(a);   // ท่ายืนเท้าเอว
+    }
+    b.add(mk(new THREE.BoxGeometry(1, 1.1, .6), metal, 0, 1.35, 0));
+    b.add(mk(new THREE.SphereGeometry(.4, 6, 5), metal, 0, 2.15, 0));
+    b.add(mk(new THREE.BoxGeometry(.5, .12, .1), 0x20242c, 0, 2.15, .38));
+    b.add(mk(new THREE.ConeGeometry(.2, 1, 4), 0xd6452f, 0, 2.9, 0));
+    b.add(mk(new THREE.BoxGeometry(1.2, 1.8, .06), 0xc0392b, 0, 1.1, -.36));
+    b.add(mk(new THREE.BoxGeometry(1.1, .12, .66), 0xffd04d, 0, .85, 0));
+    g.scale.setScalar(1.25);
+  } else if (type === 'knight') {
+    const metal = 0xc4c8d0;
+    for (const sx of [-1, 1]) b.add(mk(new THREE.BoxGeometry(.32, .8, .4), 0x5a6070, sx * .25, .4, 0));
+    b.add(mk(new THREE.BoxGeometry(1, 1.1, .6), metal, 0, 1.35, 0));
+    b.add(mk(new THREE.SphereGeometry(.4, 6, 5), metal, 0, 2.15, 0));
+    b.add(mk(new THREE.BoxGeometry(.5, .12, .1), 0x20242c, 0, 2.15, .38));
+    b.add(mk(new THREE.ConeGeometry(.15, .5, 4), 0xd6452f, 0, 2.65, 0));
+    b.add(mk(new THREE.BoxGeometry(.12, .9, .7), 0x2b4fd8, -.65, 1.4, .1));
+    b.add(mk(new THREE.BoxGeometry(.9, 1.3, .06), 0xc0392b, 0, 1.2, -.36));                  // ผ้าคลุม
+    const arm = new THREE.Group(); arm.position.set(.65, 1.7, 0);
+    arm.add(mk(new THREE.BoxGeometry(.22, .7, .22), metal, 0, -.3, 0), mk(new THREE.BoxGeometry(.1, .1, 1.5), 0xe8ecf2, 0, -.6, .75));
+    b.add(arm); g.userData.arm = arm; g.scale.setScalar(1.1);
+  } else {
+    b.add(mk(new THREE.CylinderGeometry(.25, .8, 1.9, 7), 0x6a3fb5, 0, .95, 0));
+    b.add(mk(new THREE.SphereGeometry(.36, 6, 5), skin, 0, 2.2, 0));
+    b.add(mk(new THREE.ConeGeometry(.5, 1.2, 7), 0x4b2a8a, 0, 3, 0));
+    b.add(mk(new THREE.CylinderGeometry(.8, .8, .06, 8), 0x4b2a8a, 0, 2.5, 0));
+    b.add(mk(new THREE.CylinderGeometry(.06, .06, 2.6, 5), 0x6b4a30, .75, 1.3, .2));
+    b.add(mk(new THREE.SphereGeometry(.26, 8, 6), 0x3aa8ff, .75, 2.7, .2, { emissive: 0x2a8cff, emissiveIntensity: 1 }));
+  }
+  const ring = mk(new THREE.TorusGeometry(1.1, .09, 4, 16).rotateX(Math.PI / 2), 0xffd04d, 0, .12, 0, { emissive: 0xaa7a00 }); ring.visible = false; g.add(ring); g.userData.ring = ring;
+  const ring2 = ring.clone(); ring2.scale.setScalar(1.25); ring2.visible = false; g.add(ring2); g.userData.ring2 = ring2;
+  const st = mk(new THREE.TorusGeometry(.7, .09, 4, 12).rotateX(Math.PI / 2), 0xfff04d, 0, 4.2, 0, { emissive: 0xffe030 }); st.visible = false; g.add(st); g.userData.stun = st;
+  return g;
+}
+function goblin(skin, big) {
+  const b = new THREE.Group();
+  b.add(mk(new THREE.CylinderGeometry(.32, .45, .8, 6), 0x6b4a30, 0, .65, 0));
+  b.add(mk(new THREE.SphereGeometry(.38, 6, 5), skin, 0, 1.3, 0));
+  for (const sx of [-1, 1]) {
+    const ear = mk(new THREE.ConeGeometry(.12, .55, 4), skin, sx * .5, 1.4, 0); ear.rotation.z = -sx * 1.3; b.add(ear);
+    b.add(mk(new THREE.SphereGeometry(.07, 4, 3), 0xff3030, sx * .15, 1.35, .33));
+    b.add(mk(new THREE.CylinderGeometry(.09, .09, .6, 4), skin, sx * .45, .75, .05));
+  }
+  const nose = mk(new THREE.ConeGeometry(.1, .25, 4), skin, 0, 1.25, .4); nose.rotation.x = Math.PI / 2; b.add(nose);
+  const club = mk(new THREE.CylinderGeometry(.08, .16, .9, 5), 0x5a3a20, .5, .7, .35); club.rotation.x = .6; b.add(club);
+  if (big) b.add(mk(new THREE.ConeGeometry(.4, .4, 6), 0x777c84, 0, 1.7, 0));
+  return b;
+}
+function orc() {
+  const b = new THREE.Group(), sk = 0x5f7a3a;
+  b.add(mk(new THREE.BoxGeometry(1.5, 1.5, 1), 0x6b4a30, 0, 1.5, 0));
+  b.add(mk(new THREE.BoxGeometry(1.6, .35, 1.1), 0x3b3f48, 0, 1.0, 0));
+  b.add(mk(new THREE.SphereGeometry(.6, 6, 5), sk, 0, 2.7, .1));
+  for (const sx of [-1, 1]) {
+    b.add(mk(new THREE.ConeGeometry(.12, .5, 4), 0xf2ead0, sx * .3, 2.45, .6));
+    b.add(mk(new THREE.SphereGeometry(.09, 4, 3), 0xffc040, sx * .22, 2.8, .55));
+    b.add(mk(new THREE.BoxGeometry(.4, 1.1, .4), sk, sx * 1.0, 1.5, 0));
+    b.add(mk(new THREE.BoxGeometry(.45, .9, .5), 0x4a3a2a, sx * .4, .45, 0));
+  }
+  b.add(mk(new THREE.CylinderGeometry(.07, .07, 1.8, 5), 0x5a3a20, 1.1, 1.7, .5));
+  b.add(mk(new THREE.BoxGeometry(.2, .8, .7), 0xa9aeb5, 1.1, 2.4, .5));
+  return b;
+}
+function skeleton() {
+  const b = new THREE.Group(), bone = 0xe8e2cc;
+  for (let i = 0; i < 3; i++) b.add(mk(new THREE.BoxGeometry(.7 - i * .08, .1, .3), bone, 0, 1.0 + i * .22, 0));
+  b.add(mk(new THREE.CylinderGeometry(.06, .06, .9, 4), bone, 0, 1.1, -.1));
+  b.add(mk(new THREE.BoxGeometry(.5, .2, .3), bone, 0, .75, 0));
+  for (const sx of [-1, 1]) {
+    b.add(mk(new THREE.CylinderGeometry(.07, .07, .75, 4), bone, sx * .2, .38, 0));
+    b.add(mk(new THREE.CylinderGeometry(.06, .06, .7, 4), bone, sx * .5, 1.05, .05));
+    b.add(mk(new THREE.SphereGeometry(.07, 4, 3), 0x20242c, sx * .1, 1.85, .3));
+  }
+  b.add(mk(new THREE.SphereGeometry(.34, 6, 5), bone, 0, 1.8, 0));
+  b.add(mk(new THREE.BoxGeometry(.06, .06, .9), 0x8a6a4a, .5, 1.0, .5));
+  return b;
+}
+function dragon(wings) {
+  const b = new THREE.Group(), bone = 0xe2dcc4;
+  const body = mk(ICO, bone, 0, 0, 0); body.scale.set(.9, .6, 2); b.add(body);
+  for (let i = -2; i <= 2; i++) b.add(mk(new THREE.BoxGeometry(1.1, .08, .12), 0xcfc8ae, 0, -.35, i * .5));
+  b.add(mk(new THREE.CylinderGeometry(.2, .35, 1.6, 5).rotateX(Math.PI / 2), bone, 0, .3, 2));
+  const head = mk(ICO, bone, 0, .5, 3); head.scale.set(.5, .4, .7); b.add(head);
+  for (const sx of [-1, 1]) {
+    const h = mk(new THREE.ConeGeometry(.1, .6, 4), 0xf2ead0, sx * .3, 1, 2.8); h.rotation.x = -.5; b.add(h);
+    b.add(mk(new THREE.SphereGeometry(.09, 4, 3), 0x7dff6a, sx * .25, .65, 3.3, { emissive: 0x3bd02a }));
+    const w = new THREE.Group(); w.position.set(sx * .7, .3, .2);
+    w.add(mk(new THREE.PlaneGeometry(3.4, 1.8).translate(sx * 1.7, 0, 0).rotateX(-Math.PI / 2), 0xd8d2bd, 0, 0, 0, { side: THREE.DoubleSide }));
+    b.add(w); wings.push([w, sx]);
+  }
+  const tail = mk(new THREE.ConeGeometry(.35, 3, 5).rotateX(-Math.PI / 2), bone, 0, 0, -3); b.add(tail);
+  return b;
+}
+function enemyMesh(k) {
+  const g = new THREE.Group(), wings = [];
+  const body = k === 'gobG' ? goblin(0x5c8f2e) : k === 'gobR' ? goblin(0xc0392b) : k === 'gobB' ? goblin(0x3b6fd1, 1)
+    : k === 'orc' ? orc() : k === 'skel' ? skeleton() : dragon(wings);
+  const sc = { gobG: 1.1, gobR: 1.1, gobB: 1.3, skel: 1.2, orc: 1.7, drag: 1.4 }[k];
+  g.add(body); g.userData.body = body; g.userData.wings = wings; body.scale.setScalar(sc);
+  addBar(g, k === 'orc' ? 5.4 : k === 'drag' ? 3.6 : 2.9 * (sc / 1.1) * .8, k === 'orc' ? 2.4 : 1.6);
+  const sh = new THREE.Group();                                   // เกราะบาเรียสีฟ้าหมุน ๆ
+  const bm = new THREE.MeshBasicMaterial({ color: 0x3aa8ff, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending });
+  const r = k === 'orc' ? 3 : 1.9;
+  sh.add(new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), bm));
+  for (let i = 0; i < 2; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, .06, 4, 24), new THREE.MeshBasicMaterial({ color: 0x9fe0ff })); t.rotation.x = i ? 1.2 : 0; t.rotation.y = i ? .6 : 0; sh.add(t); }
+  sh.position.y = r * .9; sh.visible = false; g.add(sh); g.userData.sh = sh;
+  return g;
+}
+
+// ================= เอฟเฟกต์ =================
+const UNIT = new THREE.CylinderGeometry(1, 1, 1, 6), UP = new THREE.Vector3(0, 1, 0), RING = new THREE.RingGeometry(.85, 1, 32).rotateX(-Math.PI / 2);
+const SPH = new THREE.SphereGeometry(1, 10, 8);
+const bm = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: op < 1, opacity: op, depthWrite: false, side: THREE.DoubleSide,
+  blending: op < 1 ? THREE.AdditiveBlending : THREE.NormalBlending });
+const BM = { arrow: bm(0xe8d9b0, 1), fire: bm(0xff7a2a, 1), glow: bm(0x3aa8ff, .35), core: bm(0xffffff, 1), ring: bm(0x7fd6ff, .7), slash: bm(0xffffff, .5), blade: bm(0xdfe6f2, 1) };
+function seg(g, a, b, r, m) {
+  const d = b.clone().sub(a), len = d.length(), e = new THREE.Mesh(UNIT, m);
+  e.position.copy(a).add(b).multiplyScalar(.5); e.quaternion.setFromUnitVectors(UP, d.normalize()); e.scale.set(r, len, r); e.userData.r = r; g.add(e);
+}
+const ey = e => e.def.air ? 7 : 1;
+function fx(u, e, kind) {
+  const g = new THREE.Group(); let life = .15;
+  if (kind === 'blade') {                                           // ดาบคู่หมุน ๆ พุ่งไปโดนเป้า
+    life = .25; const a = new THREE.Vector3(u.x, 1.6, u.z), b = new THREE.Vector3(e.x, ey(e), e.z), d = b.clone().sub(a), pp = new THREE.Vector3(-d.z, 0, d.x).normalize();
+    for (const sg of [-1, 1]) {
+      const m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, .05, .2), BM.blade), new THREE.Mesh(new THREE.BoxGeometry(.2, .08, .35), BM.fire));
+      m.userData = { blade: 1, a: a.clone().addScaledVector(pp, .7 * sg), b: b.clone().addScaledVector(pp, .3 * sg) }; m.position.copy(m.userData.a); g.add(m);
+    }
+  } else if (kind === 'arrow') {
+    const a = new THREE.Vector3(u.x, 1.5, u.z), b = new THREE.Vector3(e.x, ey(e), e.z), m = new THREE.Mesh(UNIT, u.lv >= 10 ? BM.fire : BM.arrow);
+    m.scale.set(u.lv >= 10 ? .12 : .06, 1.4, u.lv >= 10 ? .12 : .06); m.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize());
+    m.position.copy(a); m.userData = { arrow: 1, a, b }; g.add(m);
+  } else if (kind === 'bolt') {
+    life = .25; const th = u.mesh.userData.body.rotation.y, c = Math.cos(th), sn = Math.sin(th);
+    const a = new THREE.Vector3(u.x + .75 * c + .2 * sn, 2.7, u.z - .75 * sn + .2 * c), b = new THREE.Vector3(e.x, ey(e), e.z), pts = [a];
+    for (let i = 1; i < 8; i++) pts.push(a.clone().lerp(b, i / 8).add(new THREE.Vector3(rnd(-.8, .8), rnd(-.5, .5), rnd(-.8, .8))));
+    pts.push(b);
+    for (let i = 0; i < pts.length - 1; i++) { seg(g, pts[i], pts[i + 1], .3, BM.glow); seg(g, pts[i], pts[i + 1], .1, BM.core); }
+    const orb = new THREE.Mesh(SPH, BM.glow); orb.position.copy(b); orb.userData.orb = 1.6; g.add(orb);
+    const ring = new THREE.Mesh(RING, BM.ring); ring.position.set(b.x, .15, b.z); ring.userData.ring = 1; g.add(ring);
+  } else {                                                          // ฟันครึ่งวงกลม
+    life = .18; const m = new THREE.Mesh(indGeo(u.type), BM.slash); m.position.set(u.x, .3, u.z); m.rotation.y = -u.face; m.userData = { slash: 1, sc: rangeOf(u) / UT[u.type].range }; g.add(m);
+  }
+  scene.add(g); s.beams.push({ g, life, max: life });
+}
+
+// ตัวบอกพื้นที่ตี: กรวย (นักธนู) / ครึ่งวงกลม (อัศวิน) / วงกลม (จอมเวท)
+const IG = {};
+function indGeo(t) {
+  if (!IG[t]) { const U = UT[t]; IG[t] = new THREE.CircleGeometry(U.range, t === 'mage' ? 48 : 28, -U.half, U.half * 2).rotateX(-Math.PI / 2); }
+  return IG[t];
+}
+const indMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide });
+const ghost = new THREE.Mesh(indGeo('archer'), indMat()), selInd = new THREE.Mesh(indGeo('archer'), indMat());
+ghost.visible = selInd.visible = false; ghost.position.y = selInd.position.y = .2; scene.add(ghost, selInd);
+
+// ================= ลอบบี้ (เมนู) : ฉากกลางคืน =================
+const menuCam = new THREE.Vector3(32, 3.5, 38), menuLook = new THREE.Vector3(32, 5.5, 10);
+const heroes = new THREE.Group();
+[['knight', 25.8, .35], ['archer', 27.8, .15], ['mage', 29.6, -.2]].forEach(([t, x, ry]) => {
+  const h = unitMesh(t); h.position.set(x, 0, 24); h.userData.body.rotation.y = ry; heroes.add(h);
+});
+scene.add(heroes);
+const stars = new THREE.Points(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 300 }, () => new THREE.Vector3(rnd(-150, 150), rnd(12, 45), rnd(-160, -60)))),
+  new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, fog: false }));
+scene.add(stars);
+const torch = new THREE.PointLight(0xffa04a, 1.6, 22); torch.position.set(CAS.x - 7, 3, CAS.z); scene.add(torch);
+function setLook(night) {
+  scene.background.set(night ? 0x0a1230 : 0x5b6b86); scene.fog.color.copy(scene.background);
+  hemi.color.set(night ? 0x7f9cff : 0xdcecff); hemi.intensity = night ? .6 : .95;
+  sun.color.set(night ? 0x8fb0ff : 0xfff1d6); sun.intensity = night ? .55 : .95;
+  heroes.visible = stars.visible = torch.visible = night;
+}
+
+// ================= สถานะเกม =================
+let s = null, running = false, paused = false, gt = 0, lastT = 0, baseHit = 0, shake = 0, armed = null, pending = null, mode = 'camp', toastT = 0;
+let zoom = 1, zoomT = 1; const zf = { x: 0, z: 0 }, zt = { x: 0, z: 0 };   // ซูมกล้อง: ปัจจุบัน/เป้าหมาย และจุดที่กล้องจ้อง
+let rec = { w: 0, k: 0 }; try { rec = JSON.parse(localStorage.getItem('tdnak-inf')) || rec; } catch (e) {}
+const newState = m => ({ inf: m === 'inf', wave: 1, t: 0, waveT: 0, coins: 1000, hp: 20, kills: 0, q: [], en: [], units: [], beams: [], sm: [], sel: null });
+function clearGame() {
+  if (s) { s.en.forEach(e => scene.remove(e.mesh)); s.units.forEach(u => scene.remove(u.mesh)); s.beams.forEach(b => scene.remove(b.g)); s.sm.forEach(m => scene.remove(m.mesh)); }
+  s = null; armed = pending = null; ghost.visible = selInd.visible = false;
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); toastT = 1.8; }
+function startWave() {
+  const L = makeWave(s.wave, s.inf), gap = 24 / L.length;
+  L.forEach((o, i) => s.q.push({ ...o, t: s.t + i * gap + rnd(0, gap * .6) })); s.q.sort((a, b) => a.t - b.t); s.waveT = 0;
+  toast(T('w') + ' ' + s.wave + (s.inf ? '' : ' / 10'));
+}
+function spawn(o) {
+  const def = EN[o.k], w = s.wave, hp = def.hp * (1 + .18 * (w - 1)) * (s.inf && w > 10 ? Math.pow(1.06, w - 10) : 1);
+  const e = { k: o.k, def, hp, mx: hp, sh: o.sh ? 10 : 0, msh: o.sh ? 10 : 0, spd: def.sp * Math.min(1.25, .55 + .05 * w),
+              d: 0, x: A0[0], z: A0[1], fy: 0, cdS: rnd(2, 8), dead: false };
+  e.mesh = enemyMesh(o.k); e.mesh.userData.ref = { kind: 'enemy', e }; scene.add(e.mesh); s.en.push(e);
+}
+function hurt(e, dm, sp = 1) {
+  if (e.dead) return;
+  if (e.sh > 0) { e.sh = Math.max(0, e.sh - sp); return; }   // เกราะ 10 แต้ม: โจมตี 1 ครั้งลด 1 (ค้อนลด 5)       // ต้องทำลายเกราะก่อนจึงจะลดเลือดได้
+  e.hp -= dm;
+  if (e.hp <= 0) { e.dead = true; s.coins += Math.round(rnd(e.def.rw[0], e.def.rw[1])); s.kills++; }
+}
+function attack(u, tg) {
+  const U = UT[u.type], dm = dmgOf(u); u.cd = cdOf(u); u.swing = 1; u.face = Math.atan2(tg.z - u.z, tg.x - u.x);
+  u.mesh.userData.body.rotation.y = Math.PI / 2 - u.face;
+  if (u.type === 'mage') { hurt(tg, dm); fx(u, tg, 'bolt'); return; }
+  if (u.type === 'dual') { hurt(tg, dm); fx(u, tg, 'blade'); return; }
+  if (u.type === 'cav' && u.lv >= 5) { u.ch = { t: 0, sx: u.x, sz: u.z, tx: tg.x, tz: tg.z, hit: false }; return; }
+  const hs = s.en.filter(e => {                                   // ศัตรูภาคพื้นที่อยู่ในกรวย/ครึ่งวงกลม
+    if (e.dead || e.def.air) return false;
+    const dx = e.x - u.x, dz = e.z - u.z; if (Math.hypot(dx, dz) > rangeOf(u)) return false;
+    let da = Math.abs(Math.atan2(dz, dx) - u.face); if (da > Math.PI) da = 2 * Math.PI - da; return da <= U.half;
+  });
+  hs.forEach(e => hurt(e, dm));
+  if (u.type === 'archer') hs.slice(0, 5).forEach(e => fx(u, e, 'arrow')); else fx(u, tg, 'slash');
+}
+function burst(x, z) {                                             // วงคลื่นตอนอัศวินม้าพุ่งชน
+  const g = new THREE.Group(), r = new THREE.Mesh(RING, BM.ring); r.position.set(x, .2, z); r.userData.ring = 1; g.add(r);
+  scene.add(g); s.beams.push({ g, life: .3, max: .3 });
+}
+function chargeStep(u, dt) {                                       // อัศวินขี่ม้า Lv5+: พุ่งเข้าชน มอนเด้งถอยหลัง แล้ววิ่งกลับที่เดิม
+  const c = u.ch; c.t += dt;
+  const f = c.t < .4 ? c.t / .4 : Math.max(0, 1 - (c.t - .4) / .4);
+  u.ox = (c.tx - c.sx) * f * .9; u.oz = (c.tz - c.sz) * f * .9;
+  if (!c.hit && c.t >= .4) {
+    c.hit = true; const dm = dmgOf(u);
+    s.en.forEach(e => { if (!e.dead && !e.def.air && Math.hypot(e.x - c.tx, e.z - c.tz) < 6) { hurt(e, dm); e.kb = (e.kb || 0) + 18; } });
+    burst(c.tx, c.tz); shake = .5;
+  }
+  if (c.t >= .8) { u.ch = null; u.ox = u.oz = 0; }
+}
+function summon(u) {                                               // แม่ทัพเรียกทหารม้าจากปราสาท วิ่งย้อนเส้นทางไปชนมอน
+  const hammer = u.lv >= 10;
+  for (let i = 0; i < (u.lv >= 5 ? 2 : 1); i++) {
+    const mesh = cavMesh(hammer); scene.add(mesh);
+    s.sm.push({ d: TOT - i * 4, hammer, dm: 55 * (1 + .22 * (u.lv - 1)) * (hammer ? 2 : 1), hit: new Set(), mesh });
+  }
+}
+function leak(e) { e.dead = true; s.hp -= e.def.leak; baseHit = 1; shake = 1; }
+function update(dt) {
+  s.t += dt; s.waveT += dt;
+  while (s.q.length && s.q[0].t <= s.t) spawn(s.q.shift());
+  if (s.waveT >= 30) { if (s.inf || s.wave < 10) { s.coins += 500; s.wave++; startWave(); } else s.waveT = 30; }   // ผ่านรอบ +500 เหรียญ
+  for (const e of s.en) {
+    if (e.dead) continue;
+    e.d += e.spd * dt; if (e.kb > 0) { const m = Math.min(e.kb, 70 * dt); e.kb -= m; e.d = Math.max(0, e.d - m); }
+    if (false) {                                                   // (เดิมมังกรบินตรง ตอนนี้บินตามเส้นทางเหมือนมอนอื่น)
+      const f = e.d / AIRL; if (f >= 1) { leak(e); continue; }
+      e.x = A0[0] + (AT[0] - A0[0]) * f; e.z = A0[1] + (AT[1] - A0[1]) * f; e.fy = Math.atan2(AT[0] - A0[0], AT[1] - A0[1]);
+    } else { if (e.d >= TOT) { leak(e); continue; } [e.x, e.z, e.fy] = at(e.d); }
+    if (e.k === 'gobR') {                                          // ก็อบลินแดง: สตัน 1 ตัว 5 วิ คูลดาวน์ 20 วิ
+      e.cdS -= dt;
+      if (e.cdS <= 0) { const u = s.units.find(u => u.stun <= 0 && Math.hypot(u.x - e.x, u.z - e.z) < 8); if (u) { u.stun = 5; e.cdS = 20; } }
+    }
+  }
+  for (const u of s.units) {
+    u.cd -= dt; u.swing = Math.max(0, u.swing - dt * 5);
+    if (u.ch) chargeStep(u, dt);
+    if (u.stun > 0) { u.stun -= dt; continue; }
+    if (u.type === 'cmd') { if (u.cd <= 0 && s.en.length) { summon(u); u.cd = 5; } continue; }
+    if (u.cd > 0 || u.ch) continue;
+    const R = rangeOf(u); let best = null, sc = -1;
+    for (const e of s.en) {
+      if (e.dead || (e.def.air && u.type !== 'mage') || Math.hypot(e.x - u.x, e.z - u.z) > R) continue;
+      const v = e.d + (u.type === 'mage' && e.def.air ? 1000 : 0); if (v > sc) { sc = v; best = e; }   // ตีตัวที่ไปไกลที่สุด (จอมเวทเล็งตัวบินก่อน)
+    }
+    if (best) attack(u, best);
+  }
+  for (const m of s.sm) {                                           // ทหารม้าที่ถูกเรียก วิ่งย้อนเส้นทาง ชนมอนภาคพื้นทีละตัว
+    m.d -= 16 * dt;
+    for (const e of s.en) if (!e.dead && !e.def.air && !m.hit.has(e) && Math.abs(e.d - m.d) < 2.5) { m.hit.add(e); hurt(e, m.dm, m.hammer ? 5 : 1); }
+  }
+  s.sm = s.sm.filter(m => { if (m.d > 0) return true; scene.remove(m.mesh); return false; });
+  for (const e of s.en) if (e.dead) { scene.remove(e.mesh); if (s.sel && s.sel.e === e) deselect(); }
+  s.en = s.en.filter(e => !e.dead);
+  s.beams.forEach(b => b.life -= dt);
+  s.beams = s.beams.filter(b => { if (b.life > 0) return true; scene.remove(b.g); return false; });
+  if (s.hp <= 0) { s.hp = 0; end(false); }
+  else if (!s.inf && s.wave >= 10 && !s.q.length && !s.en.length) end(true);
+}
+
+// ================= อัปเดตภาพทุกเฟรม =================
+function animate(time, dt) {
+  flag.rotation.y = Math.sin(time * 3) * .3;
+  baseHit = Math.max(0, baseHit - dt * 3); base.scale.setScalar(1.4 * (1 + baseHit * .04));
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('show');
+  if (menu) {
+    camera.position.set(menuCam.x + Math.sin(time * .2) * .8, menuCam.y, menuCam.z); camera.lookAt(menuLook);
+    heroes.children.forEach((h, i) => { h.userData.body.position.y = Math.sin(time * 2 + i) * .05; });
+  } else {                                                          // ซูมด้วยลูกกลิ้ง: กล้องเลื่อนเข้าหาจุดที่จ้องอย่างนุ่มนวล
+    shake *= .9; const k = Math.min(1, dt * 10);
+    zoom += (zoomT - zoom) * k; zf.x += (zt.x - zf.x) * k; zf.z += (zt.z - zf.z) * k;
+    camera.position.set(zf.x + camBase.x / zoom + (Math.random() - .5) * shake * .8, camBase.y / zoom, zf.z + camBase.z / zoom); camera.lookAt(zf.x, 0, zf.z);
+  }
+  if (!s) return;
+  const cq = camera.quaternion;
+  for (const m of s.sm) { const p = at(m.d); m.mesh.position.set(p[0], 0, p[1]); m.mesh.userData.body.rotation.y = p[2] + Math.PI; }
+  for (const e of s.en) {
+    const u = e.mesh.userData, def = e.def, air = def.air;
+    e.mesh.position.set(e.x, air ? 7 + Math.sin(gt * 3 + e.d) * .5 : Math.abs(Math.sin(gt * 8 + e.d)) * .2, e.z);
+    u.body.rotation.y = e.fy;
+    u.wings.forEach(([w, sx]) => { w.rotation.z = sx * Math.sin(gt * 9) * .6; });
+    u.bar.quaternion.copy(cq); u.barBg.quaternion.copy(cq);
+    const r = Math.max(.001, e.hp / e.mx); u.bar.scale.x = r; u.bar.material.color.setHSL(r * .33, .9, .55);
+    u.sh.visible = e.sh > 0; if (e.sh > 0) { u.sh.rotation.y = gt * 2; u.sh.children[1].rotation.z = gt * 3; u.sh.children[2].rotation.x = gt * 2.5; }
+  }
+  for (const un of s.units) {
+    const u = un.mesh.userData, b = u.body;
+    un.mesh.position.set(un.x + un.ox, 0, un.z + un.oz); b.rotation.y = Math.PI / 2 - un.face; b.position.y = un.swing * .15;
+    if (u.arm) u.arm.rotation.x = .2 - un.swing * 1.5;
+    u.ring.visible = un.lv >= 5; u.ring2.visible = un.lv >= 10; u.stun.visible = un.stun > 0; u.stun.rotation.y = gt * 6;
+  }
+  for (const b of s.beams) {
+    const k = Math.max(0, b.life / b.max);
+    for (const c of b.g.children) {
+      const u = c.userData;
+      if (u.blade) { c.position.lerpVectors(u.a, u.b, 1 - k); c.rotation.y = time * 40; }
+      else if (u.arrow) c.position.lerpVectors(u.a, u.b, 1 - k);
+      else if (u.slash) c.scale.setScalar((u.sc || 1) * (.7 + (1 - k) * .4));
+      else if (u.ring) c.scale.setScalar(1 + (1 - k) * 4);
+      else if (u.orb) c.scale.setScalar(u.orb * (1.2 - k * .5) * k + .01);
+      else c.scale.x = c.scale.z = u.r * k;
+    }
+  }
+  if (s.sel && s.sel.kind === 'unit') { selInd.position.set(s.sel.u.x, .2, s.sel.u.z); selInd.rotation.y = -s.sel.u.face; }
+}
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  if (s && running && !paused) { update(dt); gt += dt; }
+  animate(now / 1000, dt);
+  if (s) hud();
+  renderer.render(scene, camera);
+}
+
+// ================= HUD / การ์ดอธิบาย / ตัวเลือกนักรบ =================
+function hud() {
+  $('wave').textContent = s.inf ? s.wave : s.wave + '/10'; $('coins').textContent = s.coins; $('hp').textContent = s.hp;
+  $('tm').textContent = Math.max(0, Math.ceil(30 - s.waveT));
+  $('skip').hidden = !(running && !paused && s.waveT >= 5 && (s.inf || s.wave < 10));
+  document.querySelectorAll('#picker button').forEach(b => b.classList.toggle('poor', s.coins < UT[b.dataset.t].cost));
+  if (s.sel) refreshCard();
+}
+function renderPicker() {
+  $('picker').innerHTML = ['archer', 'dual', 'mage', 'knight', 'cav', 'cmd'].map((t, i) =>
+    `<button data-t="${t}" aria-pressed="${armed === t}"><span>${T(t)} (${i + 1})</span><small>🪙 ${UT[t].cost}</small></button>`).join('');
+  $('hint').textContent = armed ? T('d_' + armed) + (pending ? ' · ' + T('h_touch') : '') : T('h_idle');
+}
+function buildCard() {
+  const c = $('card'), r = s && s.sel; if (!r) { c.hidden = true; return; }
+  c.hidden = false;
+  if (r.kind === 'unit') {
+    const u = r.u;
+    c.innerHTML = `<button class="x" id="cx">✕</button><h3>${T(u.type)} · ${T('lv')} <span id="cLv"></span>/${maxLv(u)}</h3><span class="tag">${T(u.type === 'mage' ? 'hitA' : u.type === 'cmd' ? 'sumTag' : 'hitG')}</span><div>${T('d_' + u.type)}</div><div id="cSt"></div><button class="up" id="cUp"></button>`;
+  } else {
+    const k = r.e.k, d = r.e.def;
+    c.innerHTML = `<button class="x" id="cx">✕</button><h3>${T(k)}</h3><span class="tag">${T(d.air ? 'air' : 'ground')}</span><div>${T('d_' + k)}</div><div id="cSt"></div><div>${T('reward')}: 🪙 ${d.rw[0]}–${d.rw[1]}</div>`;
+  }
+  refreshCard();
+}
+function refreshCard() {
+  const r = s.sel; if (!r) return;
+  if (r.kind === 'unit') {
+    const u = r.u, up = $('cUp'); $('cLv').textContent = u.lv;
+    $('cSt').textContent = `${T('dmgl')} ${dmgOf(u).toFixed(0)} · ${T('cdl')} ${cdOf(u).toFixed(2)}s`;
+    if (u.lv >= maxLv(u)) { up.textContent = T('maxlv'); up.classList.add('poor'); }
+    else { const c = upCost(u); up.textContent = `${T('up')} → ${T('lv')} ${u.lv + 1} (🪙 ${c})`; up.classList.toggle('poor', s.coins < c); }
+  } else $('cSt').textContent = `${T('hp')}: ${Math.ceil(r.e.hp)}/${Math.round(r.e.mx)}` + (r.e.sh > 0 ? ` · ${T('shield')}: ${Math.ceil(r.e.sh)}` : '');
+}
+function select(ref) {
+  s.sel = ref; armed = pending = null; ghost.visible = false; $('confirm').hidden = true;
+  if (ref.kind === 'unit') { selInd.geometry = indGeo(ref.u.type); selInd.scale.setScalar(rangeOf(ref.u) / UT[ref.u.type].range); selInd.visible = true; } else selInd.visible = false;
+  renderPicker(); buildCard();
+}
+function deselect() { if (s) s.sel = null; selInd.visible = false; $('card').hidden = true; }
+function upgrade() {
+  const u = s.sel && s.sel.u; if (!u || u.lv >= maxLv(u)) return;
+  const c = upCost(u); if (s.coins < c) return;
+  s.coins -= c; u.lv++; u.mesh.scale.setScalar(baseScale(u.type) * (1 + (u.lv - 1) * .03)); selInd.scale.setScalar(rangeOf(u) / UT[u.type].range); refreshCard();
+}
+$('card').addEventListener('click', e => { if (e.target.id === 'cx') deselect(); else if (e.target.id === 'cUp') upgrade(); });
+
+// ================= วาง / เลือกด้วยเมาส์และการสัมผัส =================
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), ndc = new THREE.Vector2();
+function aim(e) { const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
+const ground = e => { aim(e); return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null; };
+function pickObj(e) {
+  aim(e);
+  const hs = ray.intersectObjects([...s.units.map(u => u.mesh), ...s.en.map(x => x.mesh)], true);
+  for (const h of hs) { let o = h.object; while (o && !o.userData.ref) o = o.parent; if (o) return o.userData.ref; }
+  return null;
+}
+const okSpot = (x, z) => Math.abs(x) <= 48 && Math.abs(z) <= 30 && nearPath(x, z)[0] > 4.2 && Math.hypot(x - CAS.x, z - CAS.z) > 9
+  && Math.hypot(x - POND.x, z - POND.z) > 7 && !s.units.some(u => Math.hypot(u.x - x, u.z - z) < 4.5) && !TREES.some(t => Math.hypot(t[0] - x, t[1] - z) < 2.2);
+function showGhost(p) {
+  ghost.geometry = indGeo(armed); ghost.position.set(p.x, .2, p.z);
+  const np = nearPath(p.x, p.z); ghost.rotation.y = -Math.atan2(np[2] - p.z, np[1] - p.x);
+  ghost.material.color.set(okSpot(p.x, p.z) && s.coins >= UT[armed].cost ? 0x8cff9a : 0xff6a5c); ghost.visible = true;
+}
+function tryPlace(p) {
+  const U = UT[armed]; if (!okSpot(p.x, p.z) || s.coins < U.cost) return false;
+  s.coins -= U.cost;
+  const np = nearPath(p.x, p.z), mesh = unitMesh(armed), u = { type: armed, lv: 1, x: p.x, z: p.z, ox: 0, oz: 0, cd: armed === 'cmd' ? 3 : 0, swing: 0, stun: 0, face: Math.atan2(np[2] - p.z, np[1] - p.x), mesh };
+  mesh.position.set(p.x, 0, p.z); mesh.userData.ref = { kind: 'unit', u }; scene.add(mesh); s.units.push(u); return true;
+}
+function setArmed(t) {
+  armed = armed === t ? null : t; pending = null; ghost.visible = false; $('confirm').hidden = true;
+  if (s && s.sel) deselect(); renderPicker();
+}
+cv.addEventListener('pointerdown', e => {
+  if (!s || !running || paused) return;
+  const ref = pickObj(e); if (ref) { select(ref); return; }
+  const p = ground(e); if (!p) return;
+  if (!armed) { deselect(); return; }
+  if (e.pointerType === 'touch') { pending = p; showGhost(p); $('confirm').hidden = false; renderPicker(); }   // มือถือ: ดูตัวอย่างก่อน แล้วกด ✔ วาง
+  else if (tryPlace(p)) showGhost(p);
+  else if (!okSpot(p.x, p.z)) setArmed(armed);                    // คลิกซ้ายบนพื้นที่วางไม่ได้ = ยกเลิกการถือตัวละคร
+  else toast(T('poor'));
+});
+cv.addEventListener('pointermove', e => {
+  if (!s || !running || paused || !armed) return;
+  const p = ground(e); if (!p) return;
+  if (e.pointerType === 'touch') { if (e.buttons && pending) { pending = p; showGhost(p); } } else showGhost(p);
+});
+cv.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !pending) ghost.visible = false; });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); if (armed) setArmed(armed); });       // คลิกขวา = ยกเลิกเช่นกัน
+cv.addEventListener('wheel', e => {                              // ลูกกลิ้งไปข้างหน้า = ซูมเข้าหาตำแหน่งเมาส์ / ถอยหลัง = กลับสู่มุมเดิม
+  if (menu || !s) return; e.preventDefault();
+  const p = ground(e);
+  if (e.deltaY < 0) { zoomT = Math.min(2.6, zoomT * 1.15); if (p) { zt.x += (p.x - zt.x) * .25; zt.z += (p.z - zt.z) * .25; } }
+  else { zoomT = Math.max(1, zoomT / 1.15); if (zoomT <= 1.001) { zoomT = 1; zt.x = zt.z = 0; } }
+  const mx = 48 * (1 - 1 / zoomT), mz = 30 * (1 - 1 / zoomT);
+  zt.x = Math.max(-mx, Math.min(mx, zt.x)); zt.z = Math.max(-mz, Math.min(mz, zt.z));
+}, { passive: false });
+$('cYes').addEventListener('click', () => { if (pending && tryPlace(pending)) { armed = null; } pending = null; ghost.visible = false; $('confirm').hidden = true; renderPicker(); });
+$('cNo').addEventListener('click', () => { pending = null; ghost.visible = false; $('confirm').hidden = true; renderPicker(); });
+$('picker').addEventListener('click', e => { const b = e.target.closest('button'); if (b && s && running) setArmed(b.dataset.t); });
+
+// ================= เริ่ม / หยุด / จบเกม / เมนู =================
+function begin(m) {
+  clearGame(); if (menu) hideMenu();
+  s = newState(m); startWave(); running = true; paused = false; baseHit = shake = 0; gt = 0;
+  zoom = zoomT = 1; zf.x = zf.z = zt.x = zt.z = 0;
+  $('overlay').hidden = true; $('restart').hidden = true; $('pause').hidden = false; renderPicker();
+}
+function end(win) {
+  running = false; $('skip').hidden = true; $('pause').hidden = true; $('restart').hidden = true;
+  if (s.inf && (s.wave > rec.w || (s.wave === rec.w && s.kills > rec.k))) { rec = { w: s.wave, k: s.kills }; try { localStorage.setItem('tdnak-inf', JSON.stringify(rec)); } catch (e) {} }
+  $('msg').textContent = win ? T('win') : `${T('lose')} · ${T('reached')} ${s.wave} · ${T('kills')} ${s.kills}`;
+  $('start').textContent = T('restart'); $('start').onclick = () => begin(mode); $('overlay').hidden = false;
+}
+function pauseGame() {
+  if (!running || paused) return;
+  paused = true; ghost.visible = false; $('confirm').hidden = true; $('skip').hidden = true;
+  $('msg').textContent = T('pause').replace('⏸ ', ''); $('start').textContent = T('resume'); $('start').onclick = resume;
+  $('restart').hidden = false; $('overlay').hidden = false; $('pause').hidden = true;
+}
+function resume() { paused = false; $('overlay').hidden = true; $('pause').hidden = false; }
+function showMenu() {
+  running = paused = false; clearGame(); menu = true; setLook(true); document.body.classList.add('menu-on');
+  $('menu').hidden = false; $('overlay').hidden = true; $('pause').hidden = true; $('skip').hidden = true; $('card').hidden = true; $('confirm').hidden = true;
+  view('main');
+}
+function hideMenu() {
+  menu = false; setLook(false); camera.position.copy(camBase); camera.lookAt(0, 0, 0);
+  document.body.classList.remove('menu-on'); $('menu').hidden = true;
+}
+function view(v) {
+  $('vmain').hidden = v !== 'main'; $('vlev').hidden = v !== 'lev';
+  $('lvTitle').textContent = T('pickLv') + ' · ' + T(mode === 'inf' ? 'inf' : 'start');
+  $('lvBest').textContent = mode === 'inf' ? (rec.w ? `${T('best')}: ${T('w')} ${rec.w} · ${T('kills')} ${rec.k}` : T('none')) : '';
+}
+$('start').onclick = () => begin(mode);
+$('restart').onclick = () => begin(mode);
+$('pause').onclick = pauseGame; $('tomenu').onclick = showMenu;
+$('skip').onclick = () => { if (s && s.waveT >= 5) s.waveT = 30; };      // ข้ามรอบ: เริ่มรอบถัดไปทันที
+$('mStart').onclick = () => { mode = 'camp'; view('lev'); };
+$('mInf').onclick = () => { mode = 'inf'; view('lev'); };
+$('mLv1').onclick = () => begin(mode);
+$('mBack').onclick = () => view('main');
+
+// ================= ภาษา + วิทยุ (ดนตรียุคอัศวิน สังเคราะห์ด้วย Web Audio) =================
+const Music = {
+  on: true, ctx: null, timer: null, step: 0,
+  start() {
+    if (!this.on || this.timer) return;
+    try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); this.ctx.resume(); } catch (e) { return; }
+    this.timer = setInterval(() => this.tick(), 240);
+  },
+  stop() { clearInterval(this.timer); this.timer = null; },
+  note(f, t, dur, vol, type) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .05);
+  },
+  tick() {                                                        // ทำนองดอเรียน ลูท + เสียงโดรนต่ำ + กลองเบา ๆ
+    const c = this.ctx, t = c.currentTime + .05, i = this.step++ % 32;
+    const mel = [293, 0, 349, 392, 440, 0, 392, 349, 329, 0, 349, 392, 293, 0, 0, 0, 293, 0, 349, 392, 440, 523, 440, 392, 349, 0, 329, 293, 293, 0, 0, 0];
+    if (mel[i]) this.note(mel[i], t, .5, .09, 'triangle');
+    if (i % 8 === 0) { this.note(73.4, t, 1.9, .07, 'sawtooth'); this.note(110, t, 1.9, .04, 'sine'); }
+    if (i % 4 === 0) this.note(i % 8 ? 90 : 60, t, .22, .12, 'sine');
+  }
+};
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-k]').forEach(el => el.textContent = T(el.dataset.k));
+  $('mRadio').textContent = `♪ ${lang === 'th' ? 'วิทยุ' : 'Radio'}: ${T(Music.on ? 'on' : 'off')}`;
+  $('mLang').textContent = lang === 'th' ? 'ภาษา: ไทย' : 'Language: English';
+  $('skip').textContent = T('skip'); $('pause').textContent = T('pause'); $('restart').textContent = T('restart'); $('tomenu').textContent = T('menu');
+  $('cYes').textContent = T('place'); $('cNo').textContent = T('cancel');
+  $('start').textContent = paused ? T('resume') : T('restart');
+  renderPicker(); if (s && s.sel) buildCard(); view($('vlev').hidden ? 'main' : 'lev');
+}
+$('mRadio').onclick = () => { Music.on = !Music.on; Music.on ? Music.start() : Music.stop(); applyLang(); };
+$('mLang').onclick = () => { lang = lang === 'th' ? 'en' : 'th'; try { localStorage.setItem('tdnak-lang', lang); } catch (e) {} applyLang(); };
+document.addEventListener('pointerdown', () => Music.start(), { once: true });   // เบราว์เซอร์ต้องการให้ผู้เล่นแตะก่อนจึงจะเล่นเสียงได้
+window.addEventListener('keydown', e => {
+  const k = { 1: 'archer', 2: 'dual', 3: 'mage', 4: 'knight', 5: 'cav', 6: 'cmd' }[e.key]; if (k && s && running && !paused) setArmed(k);
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { if (armed) setArmed(armed); else paused ? resume() : pauseGame(); }
+});
+
+showMenu(); applyLang(); resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
